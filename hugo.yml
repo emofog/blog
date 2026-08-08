@@ -70,7 +70,7 @@ params:
   # 首页自我介绍卡片
   homeInfoParams:
     Title: "emofog"
-    Content: "别再问我什么是NS方程"
+    Content: 别再问我什么是NS方程
       
   # 社交图标
   socialIcons:
