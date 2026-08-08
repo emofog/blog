@@ -136,6 +136,7 @@ boards/micoair/h743-v2/
 `boards/micoair/h743-v2/src/timer_config.cpp` 完整内容就几十行:
 
 ```cpp
+// io_timers[] 列出被 PX4 拿来当 IO 用的定时器。Timer4 选了 DMA1,DSHOT 之类的高速协议就靠这条 DMA。
 constexpr io_timers_t io_timers[MAX_IO_TIMERS] = {
     initIOTimer(Timer::Timer1, DMA{DMA::Index1}),
     initIOTimer(Timer::Timer3, DMA{DMA::Index1}),
@@ -143,36 +144,57 @@ constexpr io_timers_t io_timers[MAX_IO_TIMERS] = {
     initIOTimer(Timer::Timer15),
 };
 
+// timer_io_channels[] 写每个通道对应的 (定时器, Channel, GPIO),数组下标 = pwm_out 的通道号,从 0 起。
+// initIOTimerChannel 是 constexpr 工厂(io_timer_hw_description.h:42),做三件事:
+//   1) 编译期断言:这个 pin 能不能映射到这个 timer/channel(手抖写错直接编译失败)
+//   2) 根据 Channel1~4 算 CCR 偏移和中断 mask
+//   3) 在 io_timers[] 里反查 timer 的 index,运行时 io_timer.c 拿 timer_index+channel 定位寄存器
+// 顺序必须按"同一 timer 的通道连续成组"排列,否则被 initIOTimerChannelMapping 里的 constexpr_assert 拍死("Timers are not grouped together")。
 constexpr timer_io_channels_t timer_io_channels[MAX_TIMER_IO_CHANNELS] = {
-    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel4}, {GPIO::PortE, GPIO::Pin14}),
-    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel3}, {GPIO::PortE, GPIO::Pin13}),
-    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel2}, {GPIO::PortE, GPIO::Pin11}),
-    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel1}, {GPIO::PortE, GPIO::Pin9}),
-    initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel4}, {GPIO::PortB, GPIO::Pin1}),
-    initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel3}, {GPIO::PortB, GPIO::Pin0}),
-    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel1}, {GPIO::PortD, GPIO::Pin12}),
-    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel2}, {GPIO::PortD, GPIO::Pin13}),
-    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel1}, {GPIO::PortE, GPIO::Pin5}),
-    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel2}, {GPIO::PortE, GPIO::Pin6}),
+    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel4}, {GPIO::PortE, GPIO::Pin14}),  // PWM1  -> PE14 -> TIM1_CH4
+    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel3}, {GPIO::PortE, GPIO::Pin13}),  // PWM2
+    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel2}, {GPIO::PortE, GPIO::Pin11}),  // PWM3
+    initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel1}, {GPIO::PortE, GPIO::Pin9}),   // PWM4
+    initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel4}, {GPIO::PortB, GPIO::Pin1}),   // PWM5
+    initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel3}, {GPIO::PortB, GPIO::Pin0}),   // PWM6
+    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel1}, {GPIO::PortD, GPIO::Pin12}),  // PWM7
+    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel2}, {GPIO::PortD, GPIO::Pin13}),  // PWM8
+    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel1}, {GPIO::PortE, GPIO::Pin5}),  // PWM9
+    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel2}, {GPIO::PortE, GPIO::Pin6}),  // PWM10
 };
 
+// 把上面两张表压成一个查找表,io_timer.c 在 io_timer_channel_init 里查它。
 constexpr io_timers_channel_mapping_t io_timers_channel_mapping =
     initIOTimerChannelMapping(io_timers, timer_io_channels);
-```
-
-逐行说明:
-
-- `io_timers[]` 列出被 PX4 拿来当 IO 用的定时器。这里 `Timer4` 选了 `DMA1`,DSHOT 之类的高速协议就靠这条 DMA。
-- `timer_io_channels[]` 写每个通道对应的定时器、Channel、GPIO。下标就是 `pwm_out` 给外面看的通道号,从 0 起。比如 PWM1 对应 `PE14`,由 `TIM1_CH4` 驱动,后面的以此类推。
-- `initIOTimerChannel` 是个 `constexpr` 工厂(`platforms/nuttx/src/px4/stm/stm32_common/include/px4_arch/io_timer_hw_description.h:42`),做三件事:
-  1. 校验这个 pin 能不能映射到这个 timer/channel(编译期断言,手抖写错会直接编译失败);
-  2. 根据 `Channel1~4` 算出 CCR 偏移和中断 mask;
-  3. 在 `io_timers[]` 里反查这个 timer 的 index,填进 `ret.timer_index`。运行时 `io_timer.c` 拿 `timer_index + channel` 直接定位寄存器。
-- `io_timers_channel_mapping` 把这两张表压成一个查找表,`io_timer.c` 在 `io_timer_channel_init` 里查它。
 
 加一路 PWM,只在数组里多放一行就行,HAL 和 `pwm_out` 都不用动。
 
 # 4. Case Study:给 micoair/h743-v2 加一路 PWM11(PD14 / TIM4_CH3)
+
+## 4.0 背景:这条 PWM 通道是怎么"丢"的
+
+`h743-v2` 板上有一个 4-pin SH1.0 接口,丝印一般标作 **LED**。这个接口是板厂按 ArduPilot 的习惯布的:
+
+- **PD14 / TIM4_CH3**:ArduPilot 把它当作 PWM11,接 LED(单色高亮或简单调光,非 WS2812)控制信号。
+- **PD15**:ArduPilot 当作 BUZZER OUTPUT,给有源蜂鸣器或者自激蜂鸣器的驱动脚。
+
+对照 ArduPilot 源码(它的 `MicoAir743-v2` 飞控定义)可以确认 PWM11 = PD14 = TIM4_CH3,这个对应关系是定死的,跟 PX4 那边的 `timer_io_channels` 数组是不是登记了它无关。
+
+问题在 PX4 这一侧。`boards/micoair/h743-v2/src/board_config.h:108-109` 把 PD15 拿来当 `GPIO_TONE_ALARM_IDLE` / `GPIO_TONE_ALARM_GPIO`(tunecontrol 用),所以 buzzer 这边是活的;但同一根 SH1.0 排线上的 PD14,在 `timer_config.cpp` 里**从来没被注册过**——`pwm_out` 完全看不到它,这块 LED 控制脚在 PX4 上是死的。
+
+对比同厂的 `boards/micoair/h743`(非 v2 旧板)就清楚了,它的 `timer_config.cpp:49-52` 把 Timer4 的四个通道全开了:
+
+```cpp
+initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel1}, {GPIO::PortD, GPIO::Pin12}),  // PWM7  -> PD12
+initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel2}, {GPIO::PortD, GPIO::Pin13}),  // PWM8  -> PD13
+initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel3}, {GPIO::PortD, GPIO::Pin14}),  // PWM9  -> PD14
+initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel4}, {GPIO::PortD, GPIO::Pin15}),  // PWM10 -> PD15
+```
+
+到 `h743-v2`,板厂把 CH4(PD15)挪去给 buzzer 用,CH1/CH2 留下,CH3(PD14)直接**没补**——所以这版"少了一路 PWM"不是硬件问题,是出厂固件没把它登记上去。
+
+本节要做的就是把这条线从 ArduPilot 风格的"LED 接口"还原回 PX4 这边的可用 PWM11,顺手把 PD15 那路 buzzer 的来龙去脉也讲清楚,免得后面有人想用 `tone_alarm` 的时候误把它当 PWM 通道。
+
 
 需求很具体:`h743-v2` 现在只 10 路 PWM(PWM1~PWM10),`PD14` 正是 `TIM4_CH3` 的备用脚。`Timer4` 也已经登记在 `io_timers[]` 里,所以这次就是"一行 + 一宏"的事。
 
@@ -206,28 +228,42 @@ constexpr io_timers_channel_mapping_t io_timers_channel_mapping =
 
 ## 4.3 改动二:`timer_config.cpp` 把 PD14 登记成第 11 个通道
 
-`timer_io_channels[]` 末尾照原样加一行,数组下标就是 `pwm_out` 暴露的通道号:
+**不是简单加一行。**新行必须插在 `Timer4` 那组的末尾(`Timer4_CH2` 之后、`Timer15_CH1` 之前),不能 append 到数组尾巴,否则会被 `initIOTimerChannelMapping` 里的 `constexpr_assert` 拍死,错误信息大概是:
+
+```text
+timer_config.cpp:58:27: error: call to non-constexpr function ...
+constexpr_assert(timer_io_channels_conf[channel - 1].timer_index == i, "Timers are not grouped together");
+```
+
+PX4 强制要求"同一 timer 的所有通道在数组中连续成组",运行时 `io_timer.c` 走 `io_timers_channel_mapping` 查找时也按这个前提做按 timer 分块处理。`Timer4` 现在有 3 个通道(PD12/PD13/PD14),必须挨着放,中间不能塞 `Timer15` 进去。
+
+正确的 diff(注意 `Timer15` 两条跟着往下挪了两行):
 
 ```diff
  constexpr timer_io_channels_t timer_io_channels[MAX_TIMER_IO_CHANNELS] = {
-     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel4}, {GPIO::PortE, GPIO::Pin14}),
-     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel3}, {GPIO::PortE, GPIO::Pin13}),
-     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel2}, {GPIO::PortE, GPIO::Pin11}),
-     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel1}, {GPIO::PortE, GPIO::Pin9}),
-     initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel4}, {GPIO::PortB, GPIO::Pin1}),
-     initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel3}, {GPIO::PortB, GPIO::Pin0}),
-     initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel1}, {GPIO::PortD, GPIO::Pin12}),
-     initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel2}, {GPIO::PortD, GPIO::Pin13}),
-     initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel1}, {GPIO::PortE, GPIO::Pin5}),
-     initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel2}, {GPIO::PortE, GPIO::Pin6}),
-+    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel3}, {GPIO::PortD, GPIO::Pin14}),
+     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel4}, {GPIO::PortE, GPIO::Pin14}),  // 通道 0  PE14 -> TIM1_CH4 (PWM1 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel3}, {GPIO::PortE, GPIO::Pin13}),  // 通道 1  PE13 -> TIM1_CH3 (PWM2 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel2}, {GPIO::PortE, GPIO::Pin11}),  // 通道 2  PE11 -> TIM1_CH2 (PWM3 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer1, Timer::Channel1}, {GPIO::PortE, GPIO::Pin9}),   // 通道 3  PE9  -> TIM1_CH1 (PWM4 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel4}, {GPIO::PortB, GPIO::Pin1}),   // 通道 4  PB1  -> TIM3_CH4 (PWM5 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer3, Timer::Channel3}, {GPIO::PortB, GPIO::Pin0}),   // 通道 5  PB0  -> TIM3_CH3 (PWM6 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel1}, {GPIO::PortD, GPIO::Pin12}),  // 通道 6  PD12 -> TIM4_CH1 (PWM7 丝印)
+     initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel2}, {GPIO::PortD, GPIO::Pin13}),  // 通道 7  PD13 -> TIM4_CH2 (PWM8 丝印)
+-    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel1}, {GPIO::PortE, GPIO::Pin5}),  // 通道 8  PE5  -> TIM15_CH1 (PWM9 丝印)
+-    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel2}, {GPIO::PortE, GPIO::Pin6}),  // 通道 9  PE6  -> TIM15_CH2 (PWM10 丝印)
++    initIOTimerChannel(io_timers, {Timer::Timer4, Timer::Channel3}, {GPIO::PortD, GPIO::Pin14}),  // 通道 8  PD14 -> TIM4_CH3 (PWM11 丝印)
++    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel1}, {GPIO::PortE, GPIO::Pin5}),  // 通道 9  PE5  -> TIM15_CH1 (PWM9 丝印)
++    initIOTimerChannel(io_timers, {Timer::Timer15, Timer::Channel2}, {GPIO::PortE, GPIO::Pin6}),  // 通道 10 PE6  -> TIM15_CH2 (PWM10 丝印)
  };
 ```
 
-这一行够用是因为:
+几个需要记住的点:
 
-- `Timer4` 已经在 `io_timers[]` 里,`initIOTimerChannel` 会反查它的 `timer_index`。新通道和原来的 PWM7/8 共享同一个 `TIM4` 外设,跟 `CH1/CH2` 共用 `CR1`/`PSC`,三个通道的 PWM 周期严格同源,相位差最多一两个 tick。
+- **数组下标 ≠ 丝印编号**。因为新行插在了 `Timer4` 组末尾(数组 index 8),`Timer15` 的两条跟着往下挪到 index 9、index 10。所以丝印 `PWM11` (PD14) 在 `pwm_out` 里其实是 `channel 8`,**不是 channel 10**。
+- **丝印 `PWM9` / `PWM10` 没动**,但它们的 `pwm_out` 通道号从原来的 8/9 变成了 9/10。后面 `mixer` 配置文件、QGroundControl 的 servo 映射、actuator test 用的都是丝印号,这条不影响,但调试时如果按 "channel N" 报错,要看清楚是丝印号还是数组下标。
+- 同一 `Timer4` 的 `CH1/CH2/CH3` 现在共享 `CR1`/`PSC`/DMA,三个通道的 PWM 周期严格同源,相位差最多一两个 tick(跟之前 `CH1/CH2` 共用的性质一样,只是多了一个兄弟)。
 - `constexpr` 工厂会校验 `{Timer4, Channel3, PD14}` 在 STM32H7 复用表里合不合法。比如不小心写成 `PA7`(它不映射到 `TIM4_CH3`),编译期就会在 `Timer::Channel3` 分支报 `Timer not found`(`io_timer_hw_description.h:88-94`)。错配在编译期就死,不会留到飞控上才炸。
+- 反过来想:如果以后要按某种业务顺序排(比如按丝印号 1~11 排),就得自己保证"同一 timer 的通道也连着",做不到的话只能牺牲丝印号和数组下标的一致性,选一个。`h743-v2` 这次选了"按 timer 分组优先"。
 
 ## 4.4 不需要改的地方(以及为什么)
 
@@ -257,12 +293,12 @@ make micoair_h743-v2 upload   # 通过 USB DFU 烧录
    nsh> pwm info
    ```
 
-   看到 11 行 `channel 0 ~ 10`,每行带 `TIMx_CHy @ PDn`(最后一行是 `gpio: GPIOD14`)。
+   会看到 11 行 `channel 0 ~ 10`,但**编号顺序不再是"按丝印号 1~11"**了(`PWM11` 丝印的 PD14 实际在 `channel 8`)。看输出时按 `channel N` 这一列对,`TIMx_CHy @ PDn` 那一列是硬件拓扑,丝印号只是给板子上看线用的。
 2. **PWM 手动测试**
 
    ```text
    nsh> pwm arm
-   nsh> pwm test -c 10 -p 1500      # channel 10 即 PWM11
+   nsh> pwm test -c 8 -p 1500       # channel 8 = 丝印 PWM11 (PD14)
    ```
 
    拿示波器或舵机测试器看 `PD14` 上有没有 1500 µs 的脉冲,周期 ~50 Hz。
@@ -270,13 +306,13 @@ make micoair_h743-v2 upload   # 通过 USB DFU 烧录
 
    ```text
    nsh> dshot info
-   nsh> dshot reverse -c 10
-   nsh> dshot beep -c 10            # 让 ESC 哔一声
+   nsh> dshot reverse -c 8          # 丝印 PWM11 (PD14) 反向
+   nsh> dshot beep -c 8             # 让 ESC 哔一声
    ```
 
    PD14 上接的是支持 DSHOT 的 ESC,这一行能通信就说明 `Timer4_CH3` 的 DMA 触发、帧时序都正常。
 
-> 排错小贴士:`pwm info` 看到 11 行但 PD14 没输出,先 `dmesg | grep -i tim4` 看有没有 `stm32_tim_init` 失败,再看 `CONFIG_STM32H7_TIM4` 有没有被 menuconfig 误关。`io_timer.c` 自己不报错,出问题基本都是 NuttX 那一层把 timer 整个禁掉了。
+> 排错小贴士:`pwm info` 看到 11 行但 PD14 没输出,先 `dmesg | grep -i tim4` 看有没有 `stm32_tim_init` 失败,再看 `CONFIG_STM32H7_TIM4` 有没有被 menuconfig 误关。**如果编译直接挂在 `constexpr_assert`,那八成是把 `Timer4_CH3` 写到 `Timer15` 后面去了**,回到 §4.3 那一段,把它挪到 `Timer4_CH2` 后面。`io_timer.c` 自己不报错,出问题基本都是 NuttX 那一层把 timer 整个禁掉了。
 
 # 5. 小结
 
@@ -284,4 +320,4 @@ make micoair_h743-v2 upload   # 通过 USB DFU 烧录
 - 新增一块飞控,文件清单是死的:构建层(`*.px4board`)、集成层(`init/rc.board_*`)、NuttX 内核(`defconfig`)、板级代码(`board_config.h` / `timer_config.cpp` / `init.c`)、链接脚本(`*.ld`)。
 - 这次给 `h743-v2` 加 PWM11 只动两个文件、两行:
   - `board_config.h`:`DIRECT_PWM_OUTPUT_CHANNELS 10 → 11`
-  - `timer_config.cpp`:`timer_io_channels[]` 末尾加 `{Timer4, Channel3, PD14}`
+  - `timer_config.cpp`:`timer_io_channels[]` 在 `Timer4_CH2` 之后、`Timer15_CH1` 之前插入 `{Timer4, Channel3, PD14}`(同 timer 的通道必须连成组,否则编译期 `constexpr_assert` 拍死)
