@@ -1,0 +1,9 @@
+.toc-container.wide {
+    position: absolute;
+    left: calc((var(--toc-width) + var(--gap)) * -0.85);
+    width: var(--toc-width);
+}
+.wide .toc {
+    position: sticky;
+    top: var(--gap);
+}
