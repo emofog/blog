@@ -1,0 +1,16 @@
+[workspace]
+channels = ['conda-forge']
+name = "blog"
+platforms = ['win-64', 'linux-64', 'osx-64', 'osx-arm64']
+version = "0.1.0"
+
+[tasks]
+stats = "python scripts/stats.py"
+build = { cmd = "zensical build --clean", depends-on = ["stats"] }
+serve = { cmd = "zensical serve", depends-on = ["stats"] }
+
+[dependencies]
+python = ">=3.12"
+
+[pypi-dependencies]
+zensical = ">=0.1.3"

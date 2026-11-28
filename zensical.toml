@@ -1,7 +1,7 @@
 [project]
 site_url = "https://emofog.github.io/blog/"
-site_name = "牛魔王"
-site_description = "一个简洁、快速、响应式的中文 Hugo 博客"
+site_name = "牛魔王的博客"
+site_description = "一个简洁、快速、响应式的中文技术博客"
 site_author = "emofog"
 
 copyright = '本站内容采用 <a rel="license" href="https://creativecommons.org/licenses/by-nc-sa/4.0/deed.zh-hans" target="_blank">CC BY-NC-SA 4.0 国际许可协议</a> 进行许可'
@@ -12,13 +12,22 @@ edit_uri = "edit/main/docs/"
 
 nav = [
   { "🏠 首页" = "index.md" },
+  { "🧰 技术积累" = [
+    "tech/index.md",
+    { "双系统移除 Ubuntu 并还原 Windows EFI 分区" = "tech/remove-ubuntu-restore-windows-efi.md" },
+    { "PX4 HAL 导读与 micoair/h743-v2 增加 PWM11(PD14/TIM4_CH3)实录" = "tech/px4-hal.md" },
+    { "在数据集上测试ORB_SLAM3效果" = "tech/orb-slam3-dataset-test.md" },
+    { "人工智能算法与系统实训作业" = "tech/ai-system-practice.md" },
+    { "换源速查" = "tech/换源速查.md" },
+  ] },
+  { "📖 论文阅读" = "papers/index.md" },
 ]
 
-# extra_css = ["stylesheets/extra.css"]
+extra_css = ["stylesheets/extra.css"]
 # extra_javascript = ["javascripts/extra.js"]
 
 [project.theme]
-# variant = "classic"
+variant = "classic"
 # custom_dir = "overrides"
 # favicon = "images/favicon.png"
 language = "zh"
@@ -68,12 +77,16 @@ toggle.name = "Switch to light mode"
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
 scheme = "default"
+primary = "custom"
+accent = "deep-orange"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
+primary = "custom"
+accent = "deep-orange"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
 
@@ -111,6 +124,7 @@ pymdownx.keys = {}
 pymdownx.magiclink = {}
 pymdownx.mark = {}
 pymdownx.smartsymbols = {}
+pymdownx.snippets.base_path = "."
 # pymdownx.snippets.base_path = "includes"
 pymdownx.superfences.custom_fences = [
   { name = "mermaid", class = "mermaid", format = "pymdownx.superfences.fence_code_format" },

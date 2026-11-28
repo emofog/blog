@@ -1,0 +1,116 @@
+@import url("https://cdn.jsdelivr.net/npm/lxgw-wenkai-screen-webfont@1.1.0/style.css");
+@import url("https://cdn.jsdelivr.net/npm/lxgw-wenkai-webfont@1.1.0/style.css");
+@import url("https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&display=swap");
+
+:root {
+  --md-text-font: "LXGW WenKai Screen";
+  --md-code-font: "JetBrains Mono";
+}
+
+/* 官方自定义主色：天蓝色 */
+:root > * {
+  --md-primary-fg-color: #87ceeb;
+  --md-primary-fg-color--light: #c7e8f5;
+  --md-primary-fg-color--dark: #5fa8c4;
+  --md-primary-bg-color: #1f2937;
+  --md-primary-bg-color--light: rgba(31, 41, 55, 0.7);
+}
+
+/* 正文链接用深一点的蓝，保证在白底上的对比度 */
+.md-content__inner a {
+  color: #0284c7 !important;
+}
+
+/* 首页：隐藏名言卡片的标题栏 */
+.md-content__inner > .admonition.note > .admonition-title {
+  display: none;
+}
+
+.md-content__inner > .admonition.note {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-height: 160px;
+}
+
+.md-content__inner > .admonition.note > p {
+  width: 100%;
+  margin: 0;
+}
+
+.home-row .admonition,
+.home-row .admonition-title,
+.home-row li {
+  font-size: 15px;
+}
+
+.friend-desc {
+  font-size: 14px;
+  opacity: 0.75;
+}
+
+.quote-text {
+  display: block;
+  text-align: center;
+  white-space: nowrap;
+  font-size: 26px;
+  font-weight: bold;
+  color: #6d5d52;
+}
+
+.quote-by {
+  display: block;
+  text-align: right;
+  font-size: 12px;
+  color: #8c7d72;
+  margin-top: 0.5rem;
+}
+
+.quote-stats {
+  display: block;
+  text-align: center;
+  font-size: 12px;
+  color: #8c7d72;
+  margin-top: 0.5rem;
+}
+
+/* 首页：推荐阅读与朋友们同一行，60% / 40% */
+.home-row {
+  display: flex;
+  align-items: stretch;
+  gap: 1.5rem;
+  margin: 1.5rem 0 2.5rem;
+}
+
+.md-content__inner > .admonition.note,
+.home-row > .admonition {
+  margin: 0;
+  background: transparent !important;
+  border: 1px solid #e6ded5 !important;
+  border-radius: 14px !important;
+  box-shadow: 0 6px 20px rgba(90, 70, 50, 0.08) !important;
+}
+
+.home-row .admonition-title {
+  background: transparent !important;
+}
+
+.home-row > .admonition.advice {
+  flex: 0 0 60%;
+}
+
+.home-row > .admonition.note {
+  flex: 1 1 40%;
+}
+
+@media (max-width: 768px) {
+  .home-row {
+    flex-direction: column;
+  }
+
+  .home-row > .admonition.advice,
+  .home-row > .admonition.note {
+    flex: 1 1 auto;
+    width: 100%;
+  }
+}

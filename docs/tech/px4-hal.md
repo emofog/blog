@@ -1,7 +1,7 @@
 ---
 date: '2026-08-09T00:43:41+08:00'
 draft: false
-title: '01 PX4 HAL 导读与 micoair/h743-v2 增加 PWM11(PD14/TIM4_CH3)实录'
+title: 'PX4 HAL 导读与 micoair/h743-v2 增加 PWM11(PD14/TIM4_CH3)实录'
 tags: [PX4, HAL, NuttX, FMU]
 categories: [PX4源码阅读]
 series: ['PX4源码阅读']

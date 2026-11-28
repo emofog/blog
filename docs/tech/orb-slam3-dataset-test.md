@@ -144,6 +144,14 @@ sudo mount -t fuse.vmhgfs-fuse .host:/ /mnt/hgfs -o allow_other
 
 [结果视频](https://www.bilibili.com/video/BV1FqBvBbEML/?spm_id_from=333.1387.homepage.video_card.click&vd_source=87511afea40d4a9de7ca2c3b44ff716a)如下：
 
-{{< bilibili BV1FqBvBbEML>}}
+<div style="position: relative; width: 100%; padding-top: 56.25%;">
+  <iframe
+    src="https://player.bilibili.com/player.html?bvid=BV1FqBvBbEML&amp;page=1&amp;high_quality=1"
+    style="position: absolute; inset: 0; width: 100%; height: 100%; border: 0;"
+    scrolling="no"
+    frameborder="0"
+    allowfullscreen="true">
+  </iframe>
+</div>
 
 [^1]: Burri, M., et al. (2016). The EuRoC micro aerial vehicle datasets. *The International Journal of Robotics Research*. [DOI:10.1177/0278364915620033](https://journals.sagepub.com/doi/10.1177/0278364915620033)
