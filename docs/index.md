@@ -18,7 +18,7 @@ hide:
 <p class="admonition-title">👍 推荐阅读</p>
 <ul>
   <li>🖥️ <a href="tech/remove-ubuntu-restore-windows-efi/">双系统移除 Ubuntu 并还原 Windows EFI 分区</a></li>
-  <li>🛩️ <a href="tech/px4-hal/">PX4 HAL 导读与 micoair/h743-v2 增加 PWM11(PD14/TIM4_CH3)实录</a></li>
+  <li>🛩️ <a href="tech/px4-hal/">PX4 飞控加一路 PWM：h743-v2 的 PD14 实战</a></li>
   <li>🗺️ <a href="tech/orb-slam3-dataset-test/">在数据集上测试ORB_SLAM3效果</a></li>
   <li>🤖 <a href="tech/ai-system-practice/">人工智能算法与系统实训作业</a></li>
   <li>📄 <a href="tech/换源速查/">换源速查</a></li>
