@@ -2,13 +2,15 @@
 icon: lucide/rocket
 hide:
   - footer
+  - navigation
+  - toc
 ---
 
 !!! note
 
     <span class="quote-text">别再问我什么是NS方程</span>
 
-    <span class="quote-by">—— xjc</span>
+    <span class="quote-by">—— emofog</span>
 
     --8<-- "snippets/stats.md"
 

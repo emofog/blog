@@ -3,7 +3,7 @@ date: 2026-11-29
 draft: false
 title: '从零到 Root：一台运营商定制路由器（RTL8198D）的免拆破解与固件提取实录'
 tags: [路由器, 安全研究, 固件提取, Realtek]
-categories: [技术积累]
+categories: [网络安全]
 ---
 
 # 从零到 Root：一台运营商定制路由器（RTL8198D）的免拆破解与固件提取实录
