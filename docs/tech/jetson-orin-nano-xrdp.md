@@ -8,7 +8,7 @@ categories: [技术积累]
 
 # Jetson Orin Nano 远程桌面配置：GNOME 推荐方案与 XFCE4 备选
 
-> Jetson Orin Nano 上配远程桌面，优先推荐 GNOME：要么用 GNOME 自带的远程桌面，要么让 xrdp 直接拉起 GNOME 的 X11 会话。GNOME 和 xrdp 在 Jetson 上容易闪退，但把启动脚本钉死在 X11 后可以稳定下来。如果这两条路都不顺，再退回 XFCE4。
+> 板卡没接显示器时，顺序很关键：先用 xrdp 拉起 GNOME 的 X11 会话拿到桌面，再在 GNOME 里开启原生远程桌面。xrdp 不用停，可以继续留着当备用入口。GNOME 和 xrdp 在 Jetson 上容易闪退，把 `startwm.sh` 钉在 X11 上就能稳定下来。两条 GNOME 路线都不顺时，再退回 XFCE4。
 
 文中的用户名和家目录用 `<用户名>` 代替，IP 是示例地址，实际操作以 `ip a` 的结果为准。
 
@@ -31,40 +31,9 @@ ping baidu.com
 
 ---
 
-## 推荐路线 A：GNOME 原生远程桌面
+## 推荐路线 A：xrdp 直接启动 GNOME
 
-Ubuntu 22.04 的 GNOME 自带远程桌面，底层是 `gnome-remote-desktop`。它和桌面环境是一家人，不用经过 xrdp 转换，界面和操作都更接近本机，兼容性也最好。
-
-先确认组件：
-
-```bash
-sudo apt install -y gnome-remote-desktop
-```
-
-如果机器上已经装了 xrdp，先停掉，避免两个服务抢端口：
-
-```bash
-sudo systemctl stop xrdp
-sudo systemctl disable xrdp
-```
-
-然后到 Nano 本地桌面的“设置 → 共享 → 远程桌面”里打开远程控制，并设好密码。这里有个前提：得先能进一次本地图形桌面，才能把这个开关打开。纯无头部署的话，可以先用后面的 XFCE4 备选路线进去设置一次。
-
-开好之后看监听端口：
-
-```bash
-ss -tlnp | grep -E '3389|5900'
-```
-
-3389 在听，Windows 的 `mstsc` 直接连 Nano IP 就行。只有 5900 在听，说明当前跑的是 VNC 后端，`mstsc` 连不上，得用 VNC 客户端；部分版本可以用 `grdctl rdp enable` 切到 RDP，具体看 `grdctl status` 的输出。
-
-这条路线的好处是会话由 GNOME 自己管理，不用维护 `startwm.sh`。代价是配置入口藏在图形界面里，第一次设置还是要能进桌面。
-
----
-
-## 推荐路线 B：xrdp 直接启动 GNOME
-
-如果要在 Windows 侧继续用 `mstsc` 的标准 RDP 登录框，又想看到 GNOME 桌面，可以让 xrdp 直接启动 GNOME。关键是把会话类型钉在 X11 上，xrdp 接不了 Wayland。
+这是无显示器条件下的入口。先让 xrdp 把 GNOME 拉起来，后面才有桌面可以操作。
 
 安装基础组件：
 
@@ -96,7 +65,7 @@ exec gnome-session
 EOF'
 ```
 
-`XDG_SESSION_TYPE=x11` 是这条路线能不能连上的关键。GNOME 在本地默认可能走 Wayland，而 xrdp 的 Xorg 后端起的是 X11 会话。
+`XDG_SESSION_TYPE=x11` 是关键。GNOME 在本地默认可能走 Wayland，而 xrdp 的 Xorg 后端起的是 X11 会话。
 
 再确认 GDM 没启用 Wayland。编辑 `/etc/gdm3/custom.conf`，在 `[daemon]` 段里加上或去掉注释：
 
@@ -123,7 +92,59 @@ sudo systemctl restart xrdp
 pkill -u <用户名> -f gnome-session
 ```
 
-Jetson 上 xrdp + GNOME 偶尔仍会闪退。遇到这种情况，先检查上面几项，实在不行就退回后面的 XFCE4 备选路线。
+这一步跑通后，Windows 的 `mstsc` 就能连进 GNOME 桌面。路线 B 要在这个桌面里完成。
+
+---
+
+## 推荐路线 B：在 GNOME 里开启原生远程桌面
+
+Ubuntu 22.04 的 GNOME 自带远程桌面，底层是 `gnome-remote-desktop`。它和桌面环境同栈，界面和操作更接近本机，也不需要维护 `startwm.sh`。
+
+这里的顺序不能反：板卡没接显示器时，先按路线 A 用 xrdp 进入 GNOME，再在会话里打开原生远程桌面。xrdp 不需要停掉，两条通道可以共存，平时还能把它当作备用入口。
+
+组件可以先通过 SSH 装好：
+
+```bash
+sudo apt install -y gnome-remote-desktop
+```
+
+然后在刚才 xrdp 连进来的 GNOME 会话里，打开“设置 → 共享 → 远程桌面”，打开远程控制，并设好密码。这个开关只能在图形会话里点，路线 A 提供的正是这个会话。
+
+开好之后看监听端口：
+
+```bash
+ss -tlnp | grep -E '3389|5900'
+```
+
+先看监听端口，确认原生服务用的是哪个端口：
+
+```bash
+ss -tlnp | grep -E '3389|5900'
+```
+
+如果 xrdp 占着 3389 而原生 RDP 起不来，部分版本可以用 `grdctl` 把原生 RDP 改到 3390：
+
+```bash
+grdctl rdp set-port 3390
+grdctl rdp enable
+```
+
+这时两个入口按端口区分：`mstsc` 连 `192.168.137.53` 走 xrdp，连 `192.168.137.53:3390` 走 GNOME 原生远程桌面。实测两边可以共存，就不必停 xrdp。只有确认端口冲突、又不想用额外端口时，才需要停掉它：
+
+```bash
+sudo systemctl stop xrdp
+sudo systemctl disable xrdp
+```
+
+停掉后可以把原生 RDP 端口改回 3389，这样 `mstsc` 直接连 Nano IP：
+
+```bash
+grdctl rdp set-port 3389
+```
+
+如果 `ss` 里只有 5900 在听，说明当前跑的是 VNC 后端，`mstsc` 连不上，得用 VNC 客户端；部分版本可以用 `grdctl rdp enable` 切到 RDP，具体看 `grdctl status` 的输出。
+
+这条路线的好处是 GNOME 会话由 GNOME 自己管理，不用再维护启动脚本。代价是第一次设置必须在图形会话里完成，而这个会话正是路线 A 提供的。
 
 ---
 
@@ -180,13 +201,13 @@ sudo systemctl restart xrdp
 ## Windows 端连接
 
 1. 按 `Win + R`，输入 `mstsc` 回车。
-2. “计算机”填 Nano 的 IP，比如 `192.168.137.53`。
-3. 根据路线不同，登录界面也不一样：
-   - GNOME 原生远程桌面：直接填 Nano 上的系统账户和密码。
-   - xrdp 路线：Session 保持 `Xorg`，再填用户名 `<用户名>` 和密码。
+2. “计算机”填 Nano 的 IP，比如 `192.168.137.53`。要连 GNOME 原生远程桌面且改过端口的话填 `192.168.137.53:3390`。
+3. 根据入口不同，登录界面也不一样：
+   - 只填 IP 时进的是 xrdp 登录框，Session 保持 `Xorg`，用户名填 `<用户名>`，再填密码。
+   - 填原生 RDP 的端口时进的是 GNOME 自己的登录界面，输入 Nano 上的系统账户和密码。
 4. 点 `OK`，进入桌面。
 
-如果之前改过 session 类型，注意在 xrdp 路线里选回 `Xorg`。`Xvnc` 在 Jetson 上通常不如 `Xorg` 稳。
+如果之前改过 session 类型，注意在 xrdp 阶段选回 `Xorg`。`Xvnc` 在 Jetson 上通常不如 `Xorg` 稳。
 
 ---
 
@@ -217,7 +238,7 @@ which startxfce4
 
 **GNOME 原生远程桌面连不上。**
 
-回到 `ss -tlnp | grep -E '3389|5900'` 看后端。只有 5900 时 `mstsc` 连不上，换 VNC 客户端或切 RDP；密码不对就在 GNOME 设置里重设一次。
+回到 `ss -tlnp | grep -E '3389|5900'` 看后端和端口。xrdp 和原生服务都在时，确认 `mstsc` 填的是原生服务那个端口，只填 IP 会回到 xrdp 登录框；只有 5900 时用 VNC 客户端或切 RDP；密码不对就在 GNOME 设置里重设一次。
 
 ---
 
