@@ -15,6 +15,8 @@ nav = [
   { "🧰 技术积累" = [
     "tech/index.md",
     { "双系统移除 Ubuntu 并还原 Windows EFI 分区" = "tech/remove-ubuntu-restore-windows-efi.md" },
+    { "Jetson Orin Nano 远程桌面配置" = "tech/jetson-orin-nano-xrdp.md" },
+    { "Jetson Orin Nano 2.5G 网卡与 PTP 排查" = "tech/jetson-rtl8125-ptp.md" },
     { "PX4 飞控加一路 PWM：h743-v2 的 PD14 实战" = "tech/px4-hal.md" },
     { "在数据集上测试ORB_SLAM3效果" = "tech/orb-slam3-dataset-test.md" },
     { "人工智能算法与系统实训作业" = "tech/ai-system-practice.md" },
