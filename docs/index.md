@@ -36,3 +36,60 @@ hide:
     <div class="friend-desc">网安高手一枚吖</div>
   </div>
 </div>
+</div>
+
+</div>
+
+<div class="home-timeline">
+
+<div class="admonition note">
+<p class="admonition-title">🕒 最近更新</p>
+
+<div class="timeline">
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-12-01</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="tech/jetson-orin-nano-xrdp/">Jetson Orin Nano 远程桌面配置：GNOME 推荐方案与 XFCE4 备选</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-12-01</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="tech/jetson-rtl8125-ptp/">Jetson Orin Nano 2.5G 网卡配置与 PTP 支持排查实录</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-11-30</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="sec/jwt-auth-bypass/">JWT 认证绕过：从 none 算法到密钥混淆</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-11-30</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="sec/png-format-steganography/">PNG 文件格式与隐写：从 chunk 结构到 LSB</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-11-30</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="sec/zip-format-cracking/">ZIP 文件格式与破解：从本地文件头到已知明文攻击</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-11-30</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="sec/ssti/">模板注入（SSTI）：从 {{7*7}} 到命令执行</a></span>
+</div>
+
+<div class="timeline-item">
+  <span class="timeline-date">2026-11-29</span>
+  <span class="timeline-dot"></span>
+  <span class="timeline-text"><a href="sec/rtl8198d-router-root-and-firmware-extraction/">从零到 Root：一台运营商定制路由器（RTL8198D）的免拆破解与固件提取实录</a></span>
+</div>
+
+</div>
+</div>
+
+</div>
